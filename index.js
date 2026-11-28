@@ -1,6 +1,8 @@
 
 require("dotenv").config();
 
+const os = require("os");
+
 const {
   Client,
   GatewayIntentBits,
@@ -12,13 +14,13 @@ const {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
-  StringSelectMenuBuilder,
   AttachmentBuilder
 } = require("discord.js");
 
 const commands = require("./commands");
+
 const { db, ensureUser } = require("./database/database");
-const { log } = require("./lib/utils");
+
 const {
   antiSpam,
   antiLink,
@@ -26,20 +28,18 @@ const {
 } = require("./lib/protection");
 
 // ==========================================
-// CONFIGURATION DU BOT
+// CONFIGURATION
 // ==========================================
 
 const PREFIX = process.env.PREFIX || "!";
 
 const GUILD_ID = process.env.GUILD_ID;
+
 const TICKET_PANEL_CHANNEL_ID =
   process.env.TICKET_PANEL_CHANNEL_ID;
 
 const TICKET_PENDING_CATEGORY_ID =
   process.env.TICKET_PENDING_CATEGORY_ID;
-
-const UPDATE_CHANNEL_ID =
-  process.env.UPDATE_CHANNEL_ID;
 
 const FOUNDER_ROLE_ID = process.env.FOUNDER_ROLE_ID;
 const ADMIN_ROLE_ID = process.env.ADMIN_ROLE_ID;
@@ -68,7 +68,32 @@ const client = new Client({
 });
 
 // ==========================================
-// OUTILS
+// AFFICHAGE CONSOLE
+// ==========================================
+
+function ligne() {
+  console.log("\x1b[36m━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\x1b[0m");
+}
+
+function afficherDemarrage() {
+  console.clear();
+
+  console.log("\x1b[36m");
+  console.log("███████╗██╗   ██╗██████╗  ██████╗ ██╗     ██╗███╗   ██╗██╗  ██╗");
+  console.log("██╔════╝██║   ██║██╔══██╗██╔═══██╗██║     ██║████╗  ██║██║ ██╔╝");
+  console.log("█████╗  ██║   ██║██████╔╝██║   ██║██║     ██║██╔██╗ ██║█████╔╝");
+  console.log("██╔══╝  ██║   ██║██╔══██╗██║   ██║██║     ██║██║╚██╗██║██╔═██╗");
+  console.log("██║     ╚██████╔╝██║  ██║╚██████╔╝███████╗██║██║ ╚████║██║  ██╗");
+  console.log("╚═╝      ╚═════╝ ╚═╝  ╚═╝ ╚═════╝ ╚══════╝╚═╝╚═╝  ╚═══╝╚═╝  ╚═╝");
+  console.log("\x1b[0m");
+
+  ligne();
+  console.log("\x1b[32m       EUROLINK TICKET • SYSTEM STARTING\x1b[0m");
+  ligne();
+}
+
+// ==========================================
+// PERMISSIONS STAFF
 // ==========================================
 
 function isStaff(member) {
@@ -84,10 +109,18 @@ function isStaff(member) {
   ].filter(Boolean);
 
   return (
-    member.permissions.has(PermissionsBitField.Flags.Administrator) ||
-    roles.some(roleId => member.roles.cache.has(roleId))
+    member.permissions.has(
+      PermissionsBitField.Flags.Administrator
+    ) ||
+    roles.some(roleId =>
+      member.roles.cache.has(roleId)
+    )
   );
 }
+
+// ==========================================
+// OUTILS
+// ==========================================
 
 function safeName(name) {
   return name
@@ -109,12 +142,10 @@ async function sendLog(guild, content) {
 }
 
 // ==========================================
-// BASE DE DONNÉES
+// SYSTÈME XP
 // ==========================================
 
 function addXP(guildId, userId, amount) {
-  if (!db || !ensureUser) return;
-
   ensureUser(guildId, userId);
 
   const user = db.prepare(`
@@ -140,14 +171,14 @@ function addXP(guildId, userId, amount) {
 
     if (member) {
       member.send(
-        `🎉 Félicitations ! Tu viens de passer niveau **${newLevel}** sur Eurolink !`
+        `🎉 Félicitations ! Tu passes niveau **${newLevel}** sur Eurolink !`
       ).catch(() => {});
     }
   }
 }
 
 // ==========================================
-// TRANSCRIPTION DES TICKETS
+// TRANSCRIPT TICKET
 // ==========================================
 
 async function createTranscript(channel) {
@@ -156,7 +187,9 @@ async function createTranscript(channel) {
   });
 
   const content = messages
-    .sort((a, b) => a.createdTimestamp - b.createdTimestamp)
+    .sort((a, b) =>
+      a.createdTimestamp - b.createdTimestamp
+    )
     .map(message => {
       const date = new Date(
         message.createdTimestamp
@@ -177,7 +210,7 @@ async function createTranscript(channel) {
 }
 
 // ==========================================
-// PANNEAU DE TICKETS
+// PANNEAU TICKET
 // ==========================================
 
 async function createTicketPanel(channel) {
@@ -186,7 +219,7 @@ async function createTicketPanel(channel) {
     .setTitle("🎫 Support Eurolink")
     .setDescription(
       "Bienvenue dans le support Eurolink !\n\n" +
-      "Tu rencontres un problème ou tu as une question ?\n" +
+      "Tu as une question ou tu rencontres un problème ?\n" +
       "Clique sur le bouton ci-dessous pour ouvrir un ticket.\n\n" +
       "Notre équipe te répondra dès que possible."
     )
@@ -211,7 +244,7 @@ async function createTicketPanel(channel) {
 }
 
 // ==========================================
-// CRÉATION D'UN TICKET
+// CRÉATION TICKET
 // ==========================================
 
 async function createTicket(interaction) {
@@ -233,40 +266,49 @@ async function createTicket(interaction) {
     ? guild.channels.cache.get(TICKET_PENDING_CATEGORY_ID)
     : null;
 
+  const permissions = [
+    {
+      id: guild.roles.everyone.id,
+      deny: [
+        PermissionsBitField.Flags.ViewChannel
+      ]
+    },
+    {
+      id: member.id,
+      allow: [
+        PermissionsBitField.Flags.ViewChannel,
+        PermissionsBitField.Flags.SendMessages,
+        PermissionsBitField.Flags.ReadMessageHistory,
+        PermissionsBitField.Flags.AttachFiles
+      ]
+    }
+  ];
+
+  const staffRoles = [
+    FOUNDER_ROLE_ID,
+    ADMIN_ROLE_ID,
+    SUPPORT_LEAD_ROLE_ID,
+    SUPPORT_ROLE_ID,
+    STAFF_ROLE_ID
+  ].filter(Boolean);
+
+  for (const roleId of staffRoles) {
+    permissions.push({
+      id: roleId,
+      allow: [
+        PermissionsBitField.Flags.ViewChannel,
+        PermissionsBitField.Flags.SendMessages,
+        PermissionsBitField.Flags.ReadMessageHistory
+      ]
+    });
+  }
+
   const channel = await guild.channels.create({
     name: `ticket-${safeName(member.user.username)}`,
     type: ChannelType.GuildText,
     parent: category || undefined,
     topic: `ticket-owner:${member.id}`,
-    permissionOverwrites: [
-      {
-        id: guild.roles.everyone.id,
-        deny: [PermissionsBitField.Flags.ViewChannel]
-      },
-      {
-        id: member.id,
-        allow: [
-          PermissionsBitField.Flags.ViewChannel,
-          PermissionsBitField.Flags.SendMessages,
-          PermissionsBitField.Flags.ReadMessageHistory,
-          PermissionsBitField.Flags.AttachFiles
-        ]
-      },
-      ...[
-        FOUNDER_ROLE_ID,
-        ADMIN_ROLE_ID,
-        SUPPORT_LEAD_ROLE_ID,
-        SUPPORT_ROLE_ID,
-        STAFF_ROLE_ID
-      ].filter(Boolean).map(roleId => ({
-        id: roleId,
-        allow: [
-          PermissionsBitField.Flags.ViewChannel,
-          PermissionsBitField.Flags.SendMessages,
-          PermissionsBitField.Flags.ReadMessageHistory
-        ]
-      }))
-    ]
+    permissionOverwrites: permissions
   });
 
   const embed = new EmbedBuilder()
@@ -280,7 +322,7 @@ async function createTicket(interaction) {
     )
     .addFields({
       name: "Créé par",
-      value: `${member.user.tag}`,
+      value: member.user.tag,
       inline: true
     })
     .setTimestamp();
@@ -300,8 +342,14 @@ async function createTicket(interaction) {
   const row = new ActionRowBuilder()
     .addComponents(closeButton, claimButton);
 
+  const staffMention = SUPPORT_ROLE_ID
+    ? `<@&${SUPPORT_ROLE_ID}>`
+    : STAFF_ROLE_ID
+      ? `<@&${STAFF_ROLE_ID}>`
+      : "";
+
   await channel.send({
-    content: `${member} <@&${SUPPORT_ROLE_ID || STAFF_ROLE_ID || ""}>`,
+    content: `${member} ${staffMention}`,
     embeds: [embed],
     components: [row]
   });
@@ -318,7 +366,7 @@ async function createTicket(interaction) {
 }
 
 // ==========================================
-// FERMETURE D'UN TICKET
+// FERMETURE TICKET
 // ==========================================
 
 async function closeTicket(interaction) {
@@ -348,22 +396,26 @@ async function closeTicket(interaction) {
     content: "🔒 Fermeture du ticket en cours..."
   });
 
-  const transcript = await createTranscript(channel);
+  try {
+    const transcript = await createTranscript(channel);
 
-  if (process.env.LOG_CHANNEL_ID) {
-    const logChannel = await interaction.guild.channels
-      .fetch(process.env.LOG_CHANNEL_ID)
-      .catch(() => null);
+    if (process.env.LOG_CHANNEL_ID) {
+      const logChannel = await interaction.guild.channels
+        .fetch(process.env.LOG_CHANNEL_ID)
+        .catch(() => null);
 
-    if (
-      logChannel?.isTextBased() &&
-      logChannel.isSendable()
-    ) {
-      await logChannel.send({
-        content: `📄 Transcription du ticket ${channel.name}`,
-        files: [transcript]
-      }).catch(() => {});
+      if (
+        logChannel?.isTextBased() &&
+        logChannel.isSendable()
+      ) {
+        await logChannel.send({
+          content: `📄 Transcription du ticket ${channel.name}`,
+          files: [transcript]
+        });
+      }
     }
+  } catch (error) {
+    console.error("Erreur transcript :", error);
   }
 
   await sendLog(
@@ -377,7 +429,7 @@ async function closeTicket(interaction) {
 }
 
 // ==========================================
-// PRISE EN CHARGE D'UN TICKET
+// PRISE EN CHARGE TICKET
 // ==========================================
 
 async function claimTicket(interaction) {
@@ -408,17 +460,22 @@ async function claimTicket(interaction) {
 }
 
 // ==========================================
-// ÉVÉNEMENT READY
+// ÉVÉNEMENT READY - DÉMARRAGE PRO
 // ==========================================
 
 client.once(Events.ClientReady, async () => {
-  console.log(`✅ ${client.user.tag} est connecté !`);
-  console.log("🚀 Eurolink Ticket est opérationnel.");
+  afficherDemarrage();
 
-  client.user.setActivity("Eurolink | !help", {
-    type: 0
-  });
+  console.log("\x1b[32m[OK]\x1b[0m Connexion Discord réussie");
+  console.log(`\x1b[32m[OK]\x1b[0m Bot : ${client.user.tag}`);
+  console.log(`\x1b[32m[OK]\x1b[0m ID : ${client.user.id}`);
+  console.log(`\x1b[32m[OK]\x1b[0m Serveurs : ${client.guilds.cache.size}`);
+  console.log(`\x1b[32m[OK]\x1b[0m Commandes : ${commands.length}`);
+  console.log(`\x1b[32m[OK]\x1b[0m Préfixe : ${PREFIX}`);
+  console.log(`\x1b[32m[OK]\x1b[0m Node.js : ${process.version}`);
+  console.log(`\x1b[32m[OK]\x1b[0m Système : ${os.platform()}`);
 
+  // Vérification du panneau ticket
   if (TICKET_PANEL_CHANNEL_ID) {
     const panelChannel = await client.channels
       .fetch(TICKET_PANEL_CHANNEL_ID)
@@ -440,21 +497,34 @@ client.once(Events.ClientReady, async () => {
 
       if (!alreadyExists) {
         await createTicketPanel(panelChannel);
+        console.log("\x1b[32m[OK]\x1b[0m Panneau de tickets créé");
+      } else {
+        console.log("\x1b[32m[OK]\x1b[0m Panneau de tickets déjà présent");
       }
+    } else {
+      console.log("\x1b[33m[WARN]\x1b[0m Salon du panneau introuvable");
     }
   }
+
+  client.user.setActivity("Eurolink | !help", {
+    type: 0
+  });
+
+  ligne();
+  console.log("\x1b[32m       🚀 EUROLINK TICKET EST EN LIGNE !\x1b[0m");
+  console.log("\x1b[36m       Tous les systèmes sont initialisés.\x1b[0m");
+  ligne();
 });
 
 // ==========================================
-// COMMANDES SLASH ET BOUTONS
+// INTERACTIONS SLASH ET BOUTONS
 // ==========================================
 
 client.on(Events.InteractionCreate, async interaction => {
   try {
-    // Commandes slash
     if (interaction.isChatInputCommand()) {
-      const command = commands.find(
-        cmd => cmd.data?.name === interaction.commandName
+      const command = commands.find(cmd =>
+        cmd.data?.name === interaction.commandName
       );
 
       if (!command) {
@@ -478,7 +548,6 @@ client.on(Events.InteractionCreate, async interaction => {
       });
     }
 
-    // Boutons
     if (interaction.isButton()) {
       if (interaction.customId === "ticket_create") {
         return await createTicket(interaction);
@@ -509,24 +578,29 @@ client.on(Events.InteractionCreate, async interaction => {
 });
 
 // ==========================================
-// COMMANDES PREFIX !
+// COMMANDES PREFIX
 // ==========================================
 
 client.on(Events.MessageCreate, async message => {
   try {
     if (message.author.bot || !message.guild) return;
 
-    // Protection anti-spam
+    // Anti-spam
     if (await antiSpam(message)) return;
 
-    // Protection contre certains liens suspects
+    // Anti-liens suspects
     if (await antiLink(message)) return;
 
-    // Gain d'expérience
+    // XP pour les messages normaux
     if (!message.content.startsWith(PREFIX)) {
       if (Math.random() < 0.25) {
-        addXP(message.guild.id, message.author.id, 5);
+        addXP(
+          message.guild.id,
+          message.author.id,
+          5
+        );
       }
+
       return;
     }
 
@@ -566,7 +640,7 @@ client.on(Events.MessageCreate, async message => {
 });
 
 // ==========================================
-// ARRIVÉE D'UN MEMBRE
+// ARRIVÉE MEMBRE
 // ==========================================
 
 client.on(Events.GuildMemberAdd, async member => {
@@ -584,7 +658,7 @@ client.on(Events.GuildMemberAdd, async member => {
       }
     }
 
-    // Message de bienvenue
+    // Bienvenue
     if (process.env.WELCOME_CHANNEL_ID) {
       const channel = await member.guild.channels
         .fetch(process.env.WELCOME_CHANNEL_ID)
@@ -618,7 +692,7 @@ client.on(Events.GuildMemberAdd, async member => {
 });
 
 // ==========================================
-// DÉPART D'UN MEMBRE
+// DÉPART MEMBRE
 // ==========================================
 
 client.on(Events.GuildMemberRemove, async member => {
@@ -651,7 +725,7 @@ client.on(Events.GuildMemberRemove, async member => {
 });
 
 // ==========================================
-// ERREURS
+// GESTION DES ERREURS
 // ==========================================
 
 client.on("error", error => {
@@ -662,13 +736,30 @@ process.on("unhandledRejection", error => {
   console.error("Erreur non gérée :", error);
 });
 
+process.on("uncaughtException", error => {
+  console.error("Erreur critique :", error);
+});
+
+// ==========================================
+// VÉRIFICATION TOKEN
+// ==========================================
+
+if (!process.env.DISCORD_TOKEN) {
+  console.error(
+    "\x1b[31m[ERREUR] DISCORD_TOKEN manquant dans le fichier .env\x1b[0m"
+  );
+
+  process.exit(1);
+}
+
 // ==========================================
 // CONNEXION
 // ==========================================
 
-if (!process.env.DISCORD_TOKEN) {
-  console.error("❌ DISCORD_TOKEN manquant dans le fichier .env");
-  process.exit(1);
-}
+console.log("⏳ Démarrage de Eurolink Ticket...");
 
-client.login(process.env.DISCORD_TOKEN);
+client.login(process.env.DISCORD_TOKEN)
+  .catch(error => {
+    console.error("❌ Impossible de connecter le bot :", error);
+    process.exit(1);
+  });
